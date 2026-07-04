@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>TTS Dashboard</title>
+<!-- Libraries with automatic CDN fallback -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+  onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css'"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css"
+  onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css'"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css"
+  onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css'"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+  onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js';document.head.appendChild(s);"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"
+  onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js';document.head.appendChild(s);"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"
+  onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/sql.js@1.10.2/dist/sql-wasm.js';document.head.appendChild(s);"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f5f5f5;--panel:#ffffff;--panel2:#f0f0f0;--border:#d1d5db;
+  --accent:#111111;--accent2:#374151;
+  --text:#111111;--muted:#6b7280;
+  --vm02:#facc15;--vm03:#a855f7;
+  --complete:#22c55e;--pending:#f97316;--null:#64748b;
+  --r:12px;--r2:8px;
+}
+html,body{height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text)}
+#map{position:fixed;inset:0;z-index:0}
+
+/* TOPBAR */
+#topbar{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:8px 14px;flex-wrap:nowrap;overflow:visible}
+#topbar h1{font-size:13px;font-weight:800;color:#111111;white-space:nowrap}
+.tsep{width:1px;height:18px;background:var(--border)}
+.tbtn{background:#f0f0f0;border:1px solid #d1d5db;color:#111111;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .15s}
+.tbtn:hover{background:#111111;border-color:#111111;color:#fff}
+input[type=file]{display:none}
+
+/* HUD */
+#hud{position:fixed;top:58px;left:12px;z-index:1000;display:flex;flex-direction:column;gap:5px}
+.hc{background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:var(--r2);padding:7px 11px;min-width:105px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.hl{font-size:9px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#6b7280;margin-bottom:2px}
+.hv{font-size:20px;font-weight:800;line-height:1}
+.hs{font-size:9px;color:var(--muted);margin-top:2px}
+.hv.c{color:var(--complete)}.hv.p{color:var(--pending)}.hv.n{color:var(--null)}.hv.a{color:#111111}
+
+/* SETTINGS */
+#sp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:1999;opacity:0;pointer-events:none;transition:opacity .25s}
+#sp-overlay.open{opacity:1;pointer-events:all}
+#sp{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:93vw;background:#ffffff;border-left:1px solid #d1d5db;z-index:2000;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);overflow:hidden}
+#sp.open{transform:translateX(0)}
+#sp-top{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+#sp-top h2{font-size:14px;font-weight:800;color:#111111}
+.sp-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px;padding:2px 6px}
+.sp-x:hover{color:var(--text)}
+#sp-body{flex:1;overflow-y:auto;padding-bottom:40px}
+#sp-body::-webkit-scrollbar{width:3px}
+#sp-body::-webkit-scrollbar-thumb{background:var(--border)}
+
+/* ACCORDION */
+.ah{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s}
+.ah:hover{background:#f0f0f0}
+.at{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.ac{font-size:10px;color:var(--muted);transition:transform .2s}
+.ah.open .ac{transform:rotate(180deg)}
+.ab{padding:10px 16px 13px;border-bottom:1px solid var(--border);display:none}
+.ab.open{display:block}
+
+/* IMPORT */
+.imp-btn{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--r2);cursor:pointer;color:var(--text);font-size:12px;font-weight:600;width:100%;margin-bottom:6px;transition:border-color .15s}
+.imp-btn:hover{border-color:#111111}
+.imp-icon{font-size:16px}
+.imp-desc{font-size:10px;color:var(--muted);font-weight:400}
+
+/* DATE */
+.di{display:flex;gap:5px;align-items:center;margin-bottom:7px}
+.di input[type=date]{flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 7px;font-size:11px}
+.qbs{display:flex;gap:4px;flex-wrap:wrap}
+.qb{background:var(--panel2);border:1px solid var(--border);color:var(--muted);border-radius:20px;padding:3px 9px;font-size:10px;cursor:pointer;font-weight:600}
+.qb:hover{border-color:#111111;color:#111111}
+
+/* FILTERS */
+.fd{margin-bottom:6px}
+.fdb{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--r2);cursor:pointer;font-size:12px;font-weight:600;width:100%;color:var(--text)}
+.fdb:hover{border-color:#111111}
+.fdb.act{border-color:#111111;color:#111111}
+.fdl{display:none;margin-top:3px;background:var(--panel2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;max-height:180px;overflow-y:auto}
+.fdl.open{display:block}
+.ftrow{display:flex;gap:4px;padding:5px 8px 3px;border-bottom:1px solid var(--border)}
+.ft{background:none;border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:2px 7px;font-size:10px;cursor:pointer;font-weight:600}
+.ft:hover{border-color:var(--accent);color:var(--accent)}
+.fi{display:flex;align-items:center;gap:6px;padding:6px 10px;cursor:pointer}
+.fi:hover{background:rgba(0,0,0,.04)}
+.fi input[type=checkbox]{accent-color:#111111;width:13px;height:13px;cursor:pointer;flex-shrink:0}
+.fdot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.flbl{font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcnt{font-size:10px;color:var(--muted);font-weight:600;flex-shrink:0}
+.cpick{width:19px;height:19px;border-radius:50%;border:2px solid var(--border);padding:0;background:none;overflow:hidden;cursor:pointer;flex-shrink:0}
+.cpick input[type=color]{width:200%;height:200%;transform:translate(-25%,-25%);border:none;cursor:pointer;padding:0}
+
+/* CUSTOM STATUS */
+.cs-list{display:flex;flex-direction:column;gap:4px;margin-bottom:7px}
+.cs-item{display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--panel2);border-radius:6px;border:1px solid var(--border)}
+.cs-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px}
+.cs-del:hover{color:#ef4444}
+.ar{display:flex;gap:4px;align-items:center}
+.ar input[type=text]{flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 8px;font-size:12px}
+.ar input[type=color]{width:30px;height:28px;border-radius:6px;border:1px solid var(--border);cursor:pointer;padding:2px;background:var(--panel2)}
+.ar button{background:#111111;color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:14px;font-weight:700;cursor:pointer}
+
+/* PDF REPORT */
+.rpt-btn{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#111111;border:1px solid #111111;border-radius:var(--r2);cursor:pointer;color:#ffffff;font-size:12px;font-weight:700;width:100%;margin-bottom:6px;transition:all .15s}
+.rpt-btn:hover{border-color:#374151;background:#374151}
+
+/* RAPPORT LIST */
+#rpt-panel{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:3000;display:none;align-items:center;justify-content:center}
+#rpt-panel.open{display:flex}
+#rpt-box{background:#ffffff;border:1px solid #d1d5db;border-radius:var(--r);padding:20px;width:min(500px,95vw);max-height:85vh;overflow-y:auto}
+#rpt-box h3{font-size:15px;font-weight:800;margin-bottom:14px;color:#111111}
+.rpt-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px}
+.rpt-table th{padding:6px 10px;background:var(--panel2);color:var(--muted);text-align:left;font-size:10px;letter-spacing:.8px;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.rpt-table td{padding:6px 10px;border-bottom:1px solid var(--border)}
+.rpt-table tr:last-child td{border-bottom:none}
+.rpt-total{font-weight:800;color:#111111}
+.rpt-close{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:7px 16px;cursor:pointer;font-size:12px;font-weight:600;margin-top:6px}
+.rpt-close:hover{border-color:var(--accent)}
+.pdf-dl{background:#111111;border:none;color:#fff;border-radius:6px;padding:7px 16px;cursor:pointer;font-size:12px;font-weight:700;margin-top:6px;margin-right:8px}
+
+/* FABs */
+#fabs{position:fixed;bottom:20px;right:16px;z-index:1400;display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.fab{width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.5);transition:transform .15s}
+.fab:hover{transform:scale(1.08)}
+.fab.set{background:#ffffff;border:1px solid #d1d5db;color:#111111}
+
+/* AI */
+#ai.open{transform:translateY(0)}
+#ai-top span{font-size:12px;font-weight:700;color:#111111}
+.msg{max-width:87%;padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.5}
+.msg.u{background:#111111;color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+.msg.a{background:var(--panel2);color:var(--text);align-self:flex-start;border-bottom-left-radius:3px;border:1px solid var(--border)}
+.msg.t{color:var(--muted);font-style:italic}
+
+/* POPUP */
+.leaflet-popup-content-wrapper{background:#ffffff!important;border:1px solid #d1d5db!important;border-radius:var(--r)!important;box-shadow:0 8px 32px rgba(0,0,0,.15)!important;color:#111111!important;max-width:310px}
+.leaflet-popup-tip{background:#ffffff!important}
+.leaflet-popup-content{margin:13px 15px!important}
+.ph{font-weight:800;font-size:13px;margin-bottom:3px;color:#111111}
+.pid{font-size:10px;color:var(--muted);margin-bottom:7px;font-family:monospace}
+.pbadge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;margin-right:3px;margin-bottom:7px}
+.pgrid{display:grid;grid-template-columns:auto 1fr;gap:2px 9px;font-size:11px;margin-bottom:5px}
+.pk{color:var(--muted);white-space:nowrap}.pv{color:var(--text);word-break:break-word}
+.plink{color:#111111;text-decoration:none;font-size:11px;display:inline-block;margin-top:4px;margin-right:7px}
+.pdiv{height:1px;background:var(--border);margin:7px 0}
+.psec{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+
+/* cluster */
+.marker-cluster div{background:rgba(96,165,250,.85)!important;color:#fff!important;font-weight:800}
+.marker-cluster{background:rgba(96,165,250,.25)!important}
+
+/* TOAST */
+@keyframes pulse{0%,100%{opacity:.3;transform:translate(-50%,-50%) scale(1)}50%{opacity:.6;transform:translate(-50%,-50%) scale(2)}}
+#toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#111111;border:1px solid #111111;color:#ffffff;padding:8px 16px;border-radius:20px;font-size:12px;font-weight:600;z-index:9999;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+
+/* LOADING */
+#loading{display:none;position:fixed;inset:0;background:rgba(245,245,245,.92);z-index:9998;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#loading.show{display:flex}
+.spin{width:34px;height:34px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#loading p{color:var(--text);font-size:13px}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <h1>🌿 TTS QField</h1>
+  <div class="tsep"></div>
+  <div style="position:relative">
+    <input id="search-input" autocomplete="off" placeholder="🔍 Search DFIS…" oninput="onSearch(this.value)" onblur="setTimeout(function(){closeSearch();},500)"
+      style="background:#f0f0f0;border:1px solid #d1d5db;color:#111111;border-radius:20px;padding:5px 10px;font-size:12px;width:140px;outline:none"/>
+    <div id="search-results" style="display:none;position:absolute;top:34px;left:0;width:min(280px,80vw);background:#ffffff;border:1px solid #d1d5db;border-radius:var(--r2);z-index:3000;max-height:220px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.15)"></div>
+  </div>
+  <button class="tbtn" onclick="document.getElementById('fi-gpkg').click()">📦 .gpkg</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hc">
+    <div class="hl">Completed</div>
+    <div class="hv c" id="h-c">0</div>
+    <div class="hs" id="h-c-sub">VM03/04: 0 · VM02: 0</div>
+  </div>
+  <div class="hc">
+    <div class="hl">Pending</div>
+    <div class="hv p" id="h-p">0</div>
+    <div class="hs" id="h-p-sub">VM03/04: 0 · VM02: 0</div>
+  </div>
+  <div class="hc">
+    <div class="hl">Untouched</div>
+    <div class="hv n" id="h-n">0</div>
+    <div class="hs" id="h-n-sub">VM03/04: 0 · VM02: 0</div>
+  </div>
+  <div class="hc" style="cursor:pointer" onclick="openSP()">
+    <div class="hl">Period</div>
+    <div style="font-size:11px;color:#111111;font-weight:700" id="h-per">All</div>
+  </div>
+</div>
+
+
+
+<!-- ZOOM -->
+
+
+<!-- SETTINGS PANEL -->
+<div id="sp-overlay" onclick="closeSP()"></div>
+<div id="sp">
+  <div id="sp-top"><h2>⚙️ Settings & Filters</h2><button class="sp-x" onclick="closeSP()">✕</button></div>
+  <div id="sp-body">
+
+    <!-- IMPORT -->
+    <div class="ah open" onclick="toggleAcc(this)"><span class="at">📂 Data</span><span class="ac">▼</span></div>
+    <div class="ab open">
+      <button class="imp-btn" onclick="document.getElementById('fi-gpkg').click()">
+        <span class="imp-icon">📦</span><div><div>Import .gpkg</div><div class="imp-desc">Full map</div></div>
+      </button>
+      <button class="imp-btn" onclick="clearAll()" style="color:#f87171;border-color:#f8717133">
+        <span class="imp-icon">🗑️</span><div><div>Clear all</div></div>
+      </button>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px" id="sync-info">No file loaded</div>
+    </div>
+
+    <!-- RAPPORT PDF -->
+    <div class="ah" onclick="toggleAcc(this)"><span class="at">📄 PDF Report</span><span class="ac">▼</span></div>
+    <div class="ab">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Choose a period and generate a detailed report by VM</div>
+      <div class="di">
+        <input type="date" id="rpt-from"/>
+        <span style="color:var(--muted);font-size:11px">→</span>
+        <input type="date" id="rpt-to"/>
+      </div>
+      <div class="qbs" style="margin-bottom:10px">
+        <button class="qb" onclick="setRptRange('today')">Today</button>
+        <button class="qb" onclick="setRptRange('week')">Week</button>
+        <button class="qb" onclick="setRptRange('month')">Month</button>
+        <button class="qb" onclick="setRptRange('all')">All</button>
+      </div>
+      <button class="rpt-btn" onclick="generateReport()">
+        <span>📊</span><div><div>Generate report</div><div style="font-size:10px;font-weight:400;color:#60a5fa">VM03/04 · VM02 · by day/month</div></div>
+      </button>
+    </div>
+
+    <!-- DATE FILTRE -->
+    <div class="ah open" onclick="toggleAcc(this)"><span class="at">📅 Period (map)</span><span class="ac">▼</span></div>
+    <div class="ab open">
+      <div class="di">
+        <input type="date" id="date-from" onchange="applyFilters()"/>
+        <span style="color:var(--muted);font-size:11px">→</span>
+        <input type="date" id="date-to" onchange="applyFilters()"/>
+      </div>
+      <div class="qbs">
+        <button class="qb" onclick="setRange('today')">Today</button>
+        <button class="qb" onclick="setRange('week')">Week</button>
+        <button class="qb" onclick="setRange('month')">Month</button>
+        <button class="qb" onclick="setRange('all')">All</button>
+      </div>
+    </div>
+
+    <!-- STATUT -->
+    <div class="ah open" onclick="toggleAcc(this)"><span class="at">🔘 Status</span><span class="ac">▼</span></div>
+    <div class="ab open">
+      <div id="status-list"></div>
+      <div class="cs-list" id="custom-status-list" style="margin-top:7px"></div>
+      <div class="ar" style="margin-top:4px">
+        <input type="text" id="ns-name" placeholder="Nouveau statut…"/>
+        <input type="color" id="ns-color" value="#3b82f6"/>
+        <button onclick="addCS()">+</button>
+      </div>
+    </div>
+
+
+
+    <!-- TYPE VM -->
+    <div class="ah open" onclick="toggleAcc(this)"><span class="at">🏷️ VM Type</span><span class="ac">▼</span></div>
+    <div class="ab open">
+      <div class="ftrow" style="margin-bottom:6px"><button class="ft" onclick="ta('cond',true)">All</button><button class="ft" onclick="ta('cond',false)">None</button></div>
+      <div id="cond-items"></div>
+    </div>
+
+    <!-- CREW -->
+    <div class="ah" onclick="toggleAcc(this)"><span class="at">👷 Team (Crew)</span><span class="ac">▼</span></div>
+    <div class="ab">
+      <div class="fd"><button class="fdb" onclick="toggleDD('crew',this)"><span id="dd-crew-lbl">All teams</span><span>▾</span></button>
+        <div class="fdl" id="dd-crew-list">
+          <div class="ftrow"><button class="ft" onclick="ta('crew',true)">All</button><button class="ft" onclick="ta('crew',false)">None</button></div>
+          <div id="crew-items"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMMENTAIRES -->
+    <div class="ah" onclick="toggleAcc(this)"><span class="at">💬 Comments</span><span class="ac">▼</span></div>
+    <div class="ab">
+      <div class="tog-row">
+        <button class="ft" onclick="ta('comment',true)">All</button>
+        <button class="ft" onclick="ta('comment',false)">None</button>
+      </div>
+      <div class="fi-list" id="comment-items"></div>
+    </div>
+
+    <!-- ZONE -->
+    <div class="ah" onclick="toggleAcc(this)"><span class="at">📍 Zone</span><span class="ac">▼</span></div>
+    <div class="ab">
+      <div class="fd"><button class="fdb" onclick="toggleDD('zone',this)"><span id="dd-zone-lbl">All zones</span><span>▾</span></button>
+        <div class="fdl" id="dd-zone-list">
+          <div class="ftrow"><button class="ft" onclick="ta('zone',true)">All</button><button class="ft" onclick="ta('zone',false)">None</button></div>
+          <div id="zone-items"></div>
+        </div>
+      </div>
+    </div>
+
+
+
+
+
+    <!-- FIRE -->
+    <div class="ah" onclick="toggleAcc(this)"><span class="at">🔥 FireRisk</span><span class="ac">▼</span></div>
+    <div class="ab">
+      <div class="fd"><button class="fdb" onclick="toggleDD('fire',this)"><span id="dd-fire-lbl">All risks</span><span>▾</span></button>
+        <div class="fdl" id="dd-fire-list">
+          <div class="ftrow"><button class="ft" onclick="ta('fire',true)">All</button><button class="ft" onclick="ta('fire',false)">None</button></div>
+          <div id="fire-items"></div>
+        </div>
+      </div>
+    </div>
+
+
+
+  </div>
+</div>
+
+<!-- RAPPORT MODAL -->
+<div id="rpt-panel">
+  <div id="rpt-box">
+    <h3 id="rpt-title">Report</h3>
+    <div id="rpt-content"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="pdf-dl" onclick="downloadPDF()">⬇️ Download PDF</button>
+      <button class="rpt-close" onclick="document.getElementById('rpt-panel').classList.remove('open')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- FABs -->
+<div id="fabs">
+  <button class="fab set" onclick="openSP()" title="Settings">⚙️</button>
+</div>
+
+
+
+<input type="file" id="fi-gpkg" accept=".gpkg,.db,.sqlite" onchange="loadGpkg(event)"/>
+<input type="file" id="fi-json" accept=".json" onchange="loadJson(event)"/>
+<div id="loading"><div class="spin"></div><p id="loading-msg">Chargement…</p></div>
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+let allPoints={}, markers={}, customStatuses=[];
+const statusColors={Complete:'#22c55e',Pending:'#f97316',__null__:'#475569'};
+const condColor=c=>{if(!c)return'#64748b';if(c.startsWith('VM02'))return'#8b5cf6';if(c.startsWith('VM03')||c.startsWith('VM04'))return'#3b82f6';return'#64748b'};
+const sk=s=>(s===null||s===undefined)?'__null__':s;
+const getColor=p=>{ if(!p)return'#94a3b8';
+  const cs=customStatuses.find(c=>c.name===p.status);if(cs)return cs.color;
+  const s=sk(p.status);
+  if(s==='__null__'){
+    if(isVM2(p.condCode))return'#6d28d9';
+    if(isVM34(p.condCode))return'#1d4ed8';
+    return condColor(p.condCode);
+  }
+  return statusColors[s]||statusColors.__null__;
+};
+const isVM2=c=>c?.startsWith('VM02');
+const isVM34=c=>c?.startsWith('VM03')||c?.startsWith('VM04');
+
+// ══════════════════════════════════════════
+// PERSIST
+// ══════════════════════════════════════════
+// ══════════════════════════════════════════
+// PERSISTANCE — IndexedDB (pas de limite de taille)
+// ══════════════════════════════════════════
+const DB_NAME='qfield_db', DB_VER=1, DB_STORE='data';
+let _db=null;
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    if(_db){resolve(_db);return;}
+    const req=indexedDB.open(DB_NAME,DB_VER);
+    req.onupgradeneeded=e=>{
+      const db=e.target.result;
+      if(!db.objectStoreNames.contains(DB_STORE))
+        db.createObjectStore(DB_STORE);
+    };
+    req.onsuccess=e=>{_db=e.target.result;resolve(_db);};
+    req.onerror=e=>reject(e.target.error);
+  });
+}
+
+function save(){
+  const data={
+    pts:Object.values(allPoints),
+    cs:customStatuses,
+    col:statusColors,
+    lastfile:document.getElementById('sync-info')?.textContent||''
+  };
+  openDB().then(db=>{
+    const tx=db.transaction(DB_STORE,'readwrite');
+    const store=tx.objectStore(DB_STORE);
+    store.put(data,'qf4');
+    tx.oncomplete=()=>console.log('Saved: '+data.pts.length+' points');
+    tx.onerror=e=>console.warn('Save error:',e.target.error);
+  }).catch(e=>console.warn('DB error:',e));
+}
+
+function load(){
+  return openDB().then(db=>{
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(DB_STORE,'readonly');
+      const req=tx.objectStore(DB_STORE).get('qf4');
+      req.onsuccess=e=>{
+        const data=e.target.result;
+        if(!data){resolve(false);return;}
+        try{
+          if(data.pts) data.pts.forEach(x=>{if(x&&x.fid!==undefined)allPoints[x.fid]=x;});
+          if(data.cs) customStatuses=data.cs;
+          if(data.col) Object.assign(statusColors,data.col);
+          if(data.lastfile){
+            const el=document.getElementById('sync-info');
+            if(el)el.textContent=data.lastfile+' (restored)';
+          }
+          resolve(true);
+        }catch(err){
+          console.warn('Load parse error:',err);
+          resolve(false);
+        }
+      };
+      req.onerror=e=>{console.warn('Load error:',e);resolve(false);};
+    });
+  }).catch(e=>{console.warn('DB open error:',e);return false;});
+}
+
+// ══════════════════════════════════════════
+// MAP
+// ══════════════════════════════════════════
+const map=L.map('map',{zoomControl:false,attributionControl:false}).setView([-30.76,121.55],11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+L.control.attribution({position:'bottomright',prefix:'© OSM'}).addTo(map);
+
+const cluster=L.markerClusterGroup({
+  chunkedLoading:true,chunkInterval:100,chunkDelay:50,
+  maxClusterRadius:40,disableClusteringAtZoom:15,spiderfyOnMaxZoom:true,
+  iconCreateFunction:c=>{
+    const n=c.getChildCount();
+    const s=n>99?40:34;
+    return L.divIcon({className:'',html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:rgba(96,165,250,.85);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)">${n}</div>`,iconSize:[s,s],iconAnchor:[s/2,s/2]});
+  }
+});
+map.addLayer(cluster);
+
+// Point size based on zoom
+function iconSize(){
+  const z=map.getZoom();
+  if(z<=9)return 5;if(z<=11)return 7;if(z<=13)return 9;if(z<=15)return 12;return 15;
+}
+function mkIcon(color,p){
+  const s=iconSize(),z=map.getZoom();
+  const showLbl=z>=14&&p;
+  const crew=p?.crew&&p.crew!=='0'?p.crew:'';
+  const dfisLbl=p?.dfis?String(p.dfis).padStart(6,'0'):'';
+  const parts=[crew,dfisLbl].filter(Boolean);
+  const lbl=showLbl&&parts.length?`<div style="position:absolute;left:${s+3}px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:9px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 5px rgba(0,0,0,1);pointer-events:none">${parts.join(' · ')}</div>`:'';
+  return L.divIcon({className:'',html:`<div style="position:relative;display:flex;align-items:center"><div style="width:${s}px;height:${s}px;border-radius:50%;background:${color};border:1.5px solid rgba(255,255,255,.7);box-shadow:0 1px 5px rgba(0,0,0,.5);cursor:pointer;flex-shrink:0"></div>${lbl}</div>`,iconSize:[s,s],iconAnchor:[s/2,s/2]});
+}
+map.on('zoomend',()=>{
+  const ptMap={};Object.values(allPoints).forEach(p=>ptMap[p.fid]=p);
+  Object.entries(markers).forEach(([fid,mk])=>{const p=ptMap[fid];if(p)mk.setIcon(mkIcon(getColor(p),p));});
+});
+
+
+
+// ══════════════════════════════════════════
+// PARSE DATE
+// ══════════════════════════════════════════
+function parseDate(s){
+  if(!s)return null;
+  let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return new Date(+m[3],+m[2]-1,+m[1]);
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+  return null;
+}
+function toISO(d){const z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;}
+
+// ══════════════════════════════════════════
+// PARSE WKB
+// ══════════════════════════════════════════
+function parseWKB(blob){
+  try{
+    let b=blob instanceof Uint8Array?blob:new Uint8Array(blob);
+    if(b[0]===0x47&&b[1]===0x50){const fl=b[3],et=(fl>>1)&7,es=[0,32,48,48,64][et]||0;b=b.slice(8+es);}
+    const v=new DataView(b.buffer,b.byteOffset),le=v.getUint8(0)===1;
+    const x=v.getFloat64(5,le),y=v.getFloat64(13,le);
+    return(isNaN(x)||isNaN(y))?null:{x,y};
+  }catch(e){return null;}
+}
+
+// ══════════════════════════════════════════
+// BUILD POINT
+// ══════════════════════════════════════════
+function buildPoint(fid,lat,lon,o,nA,ex){
+  nA=nA||{};
+  const newStatus=nA.Field_Completion_Status!==undefined?nA.Field_Completion_Status:(ex.status??o.Field_Completion_Status??null);
+  const fd=o['Finish Date']||ex.finishDate||null;
+  let sd=ex.statusDate||fd||null;
+  if(nA.Field_Completion_Status!==undefined&&nA.Field_Completion_Status!==ex.status)sd=fd||toISO(new Date());
+  const pt={
+    fid,lat,lon,
+    dfis:o.DFIS_Pick_ID||ex.dfis,
+    status:newStatus,statusDate:sd,
+    condCode:o.Cond_Code||ex.condCode,
+    zone:o.Zone||ex.zone,vegZone:o.Veg_Zone||ex.vegZone,
+    fireRisk:o.FireRisk||ex.fireRisk,
+    crew:o.Crew||ex.crew,
+    locationName:o.Location_Name||ex.locationName,
+    locationStreet:o.Location_Street||ex.locationStreet,
+    physicalAddress:o.Physical_Address||ex.physicalAddress,
+    species:o.Species||ex.species,
+    workType:o.Work_Type||ex.workType,
+    equipment:o.Equipment_Required||ex.equipment,
+    spanLength:o.Span_Length||ex.spanLength,
+    spanTree:o.Span_Tree_Reference||ex.spanTree,
+    feederName:o.Feeder_Name||ex.feederName,
+    treeOwner:o.Tree_Owner||ex.treeOwner,
+    treeLocation:o.Tree_Location||ex.treeLocation,
+    landOwner:o.Land_Owner||ex.landOwner,
+    outstanding:o.Outstanding_Cuts||ex.outstanding,
+    progress:o.Progress||ex.progress,
+    totalItems:o.Total_Items||ex.totalItems,
+    totalTime:o.Total_Time||ex.totalTime,
+    within700:o.Within_700mm||ex.within700,
+    inspType:o.Inspection_Type||ex.inspType,
+    vegYear:o.Veg_Year||ex.vegYear,
+    minInspDate:o.Min_Insp_Date||ex.minInspDate,
+    maxInspDate:o.Max_Insp_Date||ex.maxInspDate,
+    noticeDate:o.Notice_Date||ex.noticeDate,
+    noticeDate40:o.Notice_Date_Plus_40||ex.noticeDate40,
+    startDate:o['Start Date']||ex.startDate,finishDate:fd,
+    completionDate:o.Completion_Date||ex.completionDate,
+    completionCrew:o.Completion_Crew_Name||ex.completionCrew,
+    googleForm:o['Google Form Query']||ex.googleForm,
+    navLink:o.Nav_Link||ex.navLink,
+    comments:nA.Comments||o.Comments||ex.comments,
+    comments1:nA.Comments_1||o.Comments_1||ex.comments1,
+    envComments:o.Environmental_Comments||ex.envComments,
+    removed:false,
+  };
+  return pt;
+}
+
+// ══════════════════════════════════════════
+// LOAD GPKG
+// ══════════════════════════════════════════
+async function loadGpkg(ev){
+  const file=ev.target.files[0];if(!file)return;
+  showL('Reading file…');
+  // Clear existing points (preloaded or previous gpkg)
+  allPoints={};markers={};cluster.clearLayers();
+  try{
+    const buf=await file.arrayBuffer();
+    showL('Initialising SQL…');
+    const _sqlBase1='https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/';
+    const _sqlBase2='https://cdn.jsdelivr.net/npm/sql.js@1.10.2/dist/';
+    let SQL;
+    try{SQL=await initSqlJs({locateFile:f=>_sqlBase1+f});}
+    catch(e){SQL=await initSqlJs({locateFile:f=>_sqlBase2+f});}
+    const db=new SQL.Database(new Uint8Array(buf));
+    const tbls=db.exec("SELECT table_name FROM gpkg_contents WHERE data_type='features'");
+    if(!tbls.length||!tbls[0].values.length)throw new Error('No features table found');
+    const tbl=tbls[0].values[0][0];
+    showL(`Lecture: ${tbl}…`);
+    const gc=db.exec(`SELECT column_name FROM gpkg_geometry_columns WHERE table_name='${tbl}'`);
+    const gcol=gc[0]?.values[0]?.[0]||'geom';
+    const ci=db.exec(`PRAGMA table_info("${tbl}")`);
+    const cols=ci[0].values.map(r=>r[1]);
+    const res=db.exec(`SELECT * FROM "${tbl}"`);
+    if(!res.length)throw new Error('Table vide');
+    let added=0;
+    res[0].values.forEach(row=>{
+      const o={};cols.forEach((c,i)=>{o[c]=row[i];});
+      let lat=parseFloat(o.Latitude||o.latitude||o.lat||'');
+      let lon=parseFloat(o.Longitude||o.longitude||o.lng||'');
+      if((!lat||!lon)&&o[gcol]){const g=parseWKB(o[gcol]);if(g){lon=g.x;lat=g.y;}}
+      if(!lat||!lon||isNaN(lat)||isNaN(lon))return;
+      const fid=o.fid||o.FID||o.id;
+      allPoints[fid]=buildPoint(fid,lat,lon,o,null,{});
+      added++;
+    });
+    db.close();
+    document.getElementById('sync-info').textContent=`📦 ${added} pts — ${file.name}`;
+    save();renderAll();fitMap();
+    toast(`✅ ${added} points loaded`);
+  }catch(e){console.error(e);toast('❌ '+e.message);}
+  hideL();ev.target.value='';
+}
+
+// ══════════════════════════════════════════
+// LOAD JSON
+// ══════════════════════════════════════════
+function loadJson(ev){
+  const file=ev.target.files[0];if(!file)return;
+  showL('Reading JSON…');
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      const deltas=data.deltas||[];
+      let upd=0,add=0;
+      deltas.forEach(delta=>{
+        const old=delta.old?.attributes||{};
+        const nA=delta.new?.attributes||{};
+        const geo=delta.old?.geometry||'';
+        const coords=geo.match(/Point \(([0-9.\-]+) ([0-9.\-]+)\)/);
+        const fid=old.fid||old.fid_1||delta.sourcePk;
+        const ex=allPoints[fid];
+        let lat=parseFloat(old.Latitude||''),lon=parseFloat(old.Longitude||'');
+        if((!lat||!lon)&&coords){lon=parseFloat(coords[1]);lat=parseFloat(coords[2]);}
+        if((!lat||!lon)&&ex){lat=ex.lat;lon=ex.lon;}
+        if(!lat||!lon||isNaN(lat)||isNaN(lon))return;
+        allPoints[fid]=buildPoint(fid,lat,lon,old,nA,ex||{});
+        ex?upd++:add++;
+      });
+      document.getElementById('sync-info').textContent=`🔄 ${new Date().toLocaleString('en-AU')} — ${Object.keys(allPoints).length} pts`;
+      save();renderAll();if(!Object.keys(markers).length)fitMap();
+      toast(`✅ ${deltas.length} deltas — ${add} added, ${upd} updated`);
+    }catch(e){console.error(e);toast('❌ '+e.message);}
+    hideL();ev.target.value='';
+  };
+  r.readAsText(file);
+}
+
+// ══════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════
+function renderAll(){
+  buildStatusList();
+  buildFilterItems('cond',[...new Set(Object.values(allPoints).map(p=>p.condCode).filter(Boolean))].sort(),condColor,'dd-cond-lbl','All types');
+  buildFilterItems('crew',[...new Set(Object.values(allPoints).map(p=>p.crew).filter(Boolean))].sort(),()=>'#4f6ef7','dd-crew-lbl','All teams');
+  buildFilterItems('zone',[...new Set(Object.values(allPoints).map(p=>p.zone).filter(Boolean))].sort(),()=>'#4f6ef7','dd-zone-lbl','All zones');
+  buildFilterItems('fire',['Extreme','High','Low'],f=>({Extreme:'#ef4444',High:'#f97316',Low:'#22c55e'}[f]),'dd-fire-lbl','All risks');
+  // Commentaires uniques — utiliser index pour éviter caractères spéciaux
+  buildCommentFilters();
+  rebuildCS();applyFilters();
+}
+
+function buildStatusList(){
+  document.getElementById('status-list').innerHTML=[
+    {k:'Complete',l:'Complete',c:statusColors.Complete},
+    {k:'Pending',l:'Pending',c:statusColors.Pending},
+    {k:'__null__',l:'Untouched (blue/purple by VM)',c:'#1d4ed8'},
+  ].map(s=>`<label class="fi"><input type="checkbox" checked data-status="${s.k}"/>
+    <span class="fdot" id="dot-${s.k}" style="background:${s.c}"></span>
+    <span class="flbl">${s.l}</span><span class="fcnt" id="sc-${s.k}">0</span>
+    <span class="cpick"><input type="color" value="${s.c}" oninput="updateCol('${s.k}',this.value)"/></span>
+  </label>`).join('');
+}
+
+function buildFilterItems(type,vals,colorFn,lblId,allLbl){
+  const cont=document.getElementById(type+'-items');
+  if(!cont)return;
+  const exist=new Set([...cont.querySelectorAll(`[data-${type}]`)].map(c=>c.dataset[type]));
+  vals.forEach(v=>{
+    if(exist.has(String(v)))return;
+    const col=colorFn(v);
+    const d=document.createElement('label');d.className='fi';
+    const sid=String(v).replace(/[^a-z0-9]/gi,'_');
+    d.innerHTML=`<input type="checkbox" checked data-${type}="${v}" onchange="updDD('${type}','${lblId}','${allLbl}')"/>
+      <span class="fdot" style="background:${col}"></span>
+      <span class="flbl">${v}</span><span class="fcnt" id="${type}-c-${sid}">0</span>`;
+    cont.appendChild(d);
+  });
+}
+
+// ══════════════════════════════════════════
+// APPLY FILTERS
+// ══════════════════════════════════════════
+// Debounce pour éviter les appels multiples rapides
+let _filterTimer=null;
+function applyFilters(){
+  if(_filterTimer)clearTimeout(_filterTimer);
+  _filterTimer=setTimeout(_doApplyFilters,30);
+}
+function _doApplyFilters(){
+  const aS=new Set([...document.querySelectorAll('[data-status]:checked')].map(c=>c.dataset.status));
+  const aCr=new Set([...document.querySelectorAll('[data-crew]:checked')].map(c=>c.dataset.crew));
+  const aCo=new Set([...document.querySelectorAll('[data-cond]:checked')].map(c=>c.dataset.cond));
+  const aZ=new Set([...document.querySelectorAll('[data-zone]:checked')].map(c=>c.dataset.zone));
+  const aF=new Set([...document.querySelectorAll('[data-fire]:checked')].map(c=>c.dataset.fire));
+  const df=document.getElementById('date-from').value;
+  const dt=document.getElementById('date-to').value;
+  const aComIdx=new Set([...document.querySelectorAll('[data-comment]:checked')].map(c=>c.dataset.comment));
+
+  cluster.clearLayers();markers={};
+  const sCnt={},crCnt={},coCnt={},zCnt={},fCnt={};
+  let hC=0,hP=0,hN=0,hCV3=0,hCV2=0,hPV3=0,hPV2=0,hNV3=0,hNV2=0;
+  const batch=[];
+  const countedDfis=new Set();
+
+  Object.values(allPoints).filter(p=>p&&p.fid!==undefined&&p.lat!==undefined).forEach(p=>{
+    const s=sk(p.status);
+    sCnt[s]=(sCnt[s]||0)+1;
+    if(p.crew)crCnt[p.crew]=(crCnt[p.crew]||0)+1;
+    if(p.condCode)coCnt[p.condCode]=(coCnt[p.condCode]||0)+1;
+    if(p.zone)zCnt[p.zone]=(zCnt[p.zone]||0)+1;
+    if(p.fireRisk)fCnt[p.fireRisk]=(fCnt[p.fireRisk]||0)+1;
+
+    // HUD counters — deduplicated by DFIS
+    const sd=parseDate(p.statusDate)||parseDate(p.finishDate);
+    let inR=true;
+    if(df||dt){if(!sd)inR=false;else{if(df&&sd<new Date(df))inR=false;if(dt&&sd>new Date(dt+'T23:59:59'))inR=false;}}
+    if(inR){
+      const dedupeKey=p.dfis?String(p.dfis):('fid:'+String(p.fid));
+      if(!countedDfis.has(dedupeKey)){
+        countedDfis.add(dedupeKey);
+        const v2=isVM2(p.condCode),v34=isVM34(p.condCode);
+        if(p.status==='Complete'){hC++;if(v2)hCV2++;else if(v34)hCV3++;}
+        else if(p.status==='Pending'){hP++;if(v2)hPV2++;else if(v34)hPV3++;}
+        else{hN++;if(v2)hNV2++;else if(v34)hNV3++;}
+      }
+    }
+
+    // Map filter
+    if(p.removed)return;
+    if(!aS.has(s))return;
+    if(aCr.size&&!aCr.has(p.crew||''))return;
+    if(aCo.size&&p.condCode&&!aCo.has(p.condCode))return;
+    if(aZ.size&&p.zone&&!aZ.has(p.zone))return;
+    if(aF.size&&p.fireRisk&&!aF.has(p.fireRisk))return;
+    // Comment filter
+    if(aComIdx.size){
+      const pComs=new Set([p.comments,p.comments1].filter(Boolean).map(s=>s.trim()));
+      const matched=[...aComIdx].some(idx=>{
+        const entry=window._commentMap[idx];
+        return entry!==undefined&&pComs.has(entry);
+      });
+      if(!matched)return;
+    }
+
+    const mk=L.marker([p.lat,p.lon],{icon:mkIcon(getColor(p),p)});
+    mk._qfp=p;mk.bindPopup(buildPopup(p),{maxWidth:310});
+    batch.push(mk);markers[p.fid]=mk;
+  });
+  // Use requestAnimationFrame to avoid blocking UI during render
+  requestAnimationFrame(function(){
+    cluster.addLayers(batch);
+  });
+
+  // Update HUD
+  document.getElementById('h-c').textContent=hC;
+  document.getElementById('h-c-sub').textContent=`VM03/04: ${hCV3} · VM02: ${hCV2}`;
+  document.getElementById('h-p').textContent=hP;
+  document.getElementById('h-p-sub').textContent=`VM03/04: ${hPV3} · VM02: ${hPV2}`;
+  document.getElementById('h-n').textContent=hN;
+  document.getElementById('h-n-sub').textContent=`VM03/04: ${hNV3} · VM02: ${hNV2}`;
+  const dfv=document.getElementById('date-from').value,dtv=document.getElementById('date-to').value;
+  document.getElementById('h-per').textContent=dfv||dtv?`${dfv||'…'} → ${dtv||'…'}`:'All';
+
+  ['Complete','Pending','__null__'].forEach(s=>{const e=document.getElementById('sc-'+s);if(e)e.textContent=sCnt[s]||0;});
+  Object.keys(crCnt).forEach(c=>{const e=document.getElementById('crew-c-'+c.replace(/[^a-z0-9]/gi,'_'));if(e)e.textContent=crCnt[c];});
+  Object.keys(coCnt).forEach(c=>{const e=document.getElementById('cond-c-'+c.replace(/[^a-z0-9]/gi,'_'));if(e)e.textContent=coCnt[c];});
+  Object.keys(zCnt).forEach(z=>{const e=document.getElementById('zone-c-'+z.replace(/[^a-z0-9]/gi,'_'));if(e)e.textContent=zCnt[z];});
+  ['Extreme','High','Low'].forEach(f=>{const e=document.getElementById('fire-c-'+f);if(e)e.textContent=fCnt[f]||0;});
+
+}
+
+// ══════════════════════════════════════════
+// EVENT DELEGATION — all panel checkboxes trigger applyFilters
+// ══════════════════════════════════════════
+// Unique event delegation — reacts to all filter changes immediately
+document.addEventListener('change',function(e){
+  const t=e.target;
+  if(t.type==='checkbox'&&(
+    'status' in t.dataset||'crew' in t.dataset||
+    'cond' in t.dataset||'zone' in t.dataset||'fire' in t.dataset||
+    'comment' in t.dataset
+  )) applyFilters();
+});
+
+// ══════════════════════════════════════════
+// POPUP
+// ══════════════════════════════════════════
+function r(k,v){return(!v||v==='null')?'':
+  `<span class="pk">${k}</span><span class="pv">${v}</span>`;}
+function buildPopup(p){
+  const sc=getColor(p),cc=condColor(p.condCode);
+  const dfis=p.dfis?String(p.dfis).padStart(6,'0'):'—';
+  return`<div class="ph">${p.locationName||p.locationStreet||'Point #'+p.fid}</div>
+<div class="pid">DFIS: <b>${dfis}</b> | fid: ${p.fid}</div>
+<div><span class="pbadge" style="background:${sc}22;color:${sc};border:1px solid ${sc}44">${p.status||'Untouched'}</span>
+<span class="pbadge" style="background:${cc}22;color:${cc};border:1px solid ${cc}44">${p.condCode||'—'}</span></div>
+<div class="psec">📍 Location</div>
+<div class="pgrid">${r('Address',p.locationStreet)}${r('Zone',p.zone)}${r('Veg Zone',p.vegZone)}${r('Feeder',p.feederName)}${r('Tree Loc.',p.treeLocation)}</div>
+<div class="pdiv"></div><div class="psec">🌿 Vegetation</div>
+<div class="pgrid">${r('Species',p.species)}${r('Work Type',p.workType)}${r('Equipment',p.equipment)}${r('Span',p.spanLength?p.spanLength+' m':null)}${r('Span Ref',p.spanTree)}${r('Within 700mm',p.within700)}${r('Cuts',p.outstanding)}${r('Items',p.totalItems)}</div>
+<div class="pdiv"></div><div class="psec">👷 Team & Dates</div>
+<div class="pgrid">${r('Crew',p.crew)}${r('Owner',p.treeOwner)}${r('Land Owner',p.landOwner)}${r('FireRisk',p.fireRisk)}${r('Start',p.startDate)}${r('Finish',p.finishDate)}${r('Progress',p.progress)}${r('Veg Year',p.vegYear)}${r('Notice',p.noticeDate)}${r('Notice+40',p.noticeDate40)}</div>
+${p.comments||p.comments1?`<div class="pdiv"></div><div class="pgrid">${r('Comments',p.comments)}${r('',p.comments1)}</div>`:''}
+${p.navLink||p.googleForm?`<div class="pdiv"></div>${p.navLink?`<a class="plink" href="${p.navLink}" target="_blank">🗺️ Maps</a>`:''}${p.googleForm?`<a class="plink" href="${p.googleForm}" target="_blank">📋 Form</a>`:''}`:''}`;
+}
+
+// ══════════════════════════════════════════
+// RAPPORT PDF
+// ══════════════════════════════════════════
+function setRptRange(m){
+  const t=new Date(),fmt=d=>toISO(d);
+  if(m==='today'){document.getElementById('rpt-from').value=fmt(t);document.getElementById('rpt-to').value=fmt(t);}
+  else if(m==='week'){const mo=new Date(t);mo.setDate(t.getDate()-((t.getDay()+6)%7));document.getElementById('rpt-from').value=fmt(mo);document.getElementById('rpt-to').value=fmt(t);}
+  else if(m==='month'){document.getElementById('rpt-from').value=fmt(new Date(t.getFullYear(),t.getMonth(),1));document.getElementById('rpt-to').value=fmt(t);}
+  else{document.getElementById('rpt-from').value='';document.getElementById('rpt-to').value='';}
+}
+
+function generateReport(){
+  const df=document.getElementById('rpt-from').value;
+  const dt=document.getElementById('rpt-to').value;
+  const allPts=Object.values(allPoints);
+
+  // All DFIS grouped by VM type (complete only for DFIS list)
+  const filteredComplete=allPts.filter(p=>{
+    if(p.status!=='Complete')return false;
+    const sd=parseDate(p.statusDate)||parseDate(p.finishDate);
+    if(!df&&!dt)return true;
+    if(!sd)return false;
+    if(df&&sd<new Date(df))return false;
+    if(dt&&sd>new Date(dt+'T23:59:59'))return false;
+    return true;
+  });
+
+  // Deduplicate by DFIS — same DFIS appearing as VM03 + VM04 counts once
+  function dedupByDfis(pts){
+    const seen=new Set();
+    return pts.filter(p=>{
+      const key=p.dfis?String(p.dfis):('fid:'+p.fid);
+      if(seen.has(key))return false;
+      seen.add(key);return true;
+    });
+  }
+
+  // Filtered = Complete + Pending only (not untouched)
+  const filteredWorked=allPts.filter(p=>{
+    if(p.status!=='Complete'&&p.status!=='Pending')return false;
+    const sd=parseDate(p.statusDate)||parseDate(p.finishDate);
+    if(!df&&!dt)return true;
+    if(!sd)return false;
+    if(df&&sd<new Date(df))return false;
+    if(dt&&sd>new Date(dt+'T23:59:59'))return false;
+    return true;
+  });
+
+  // Counts — deduplicated by DFIS
+  const vm34All=dedupByDfis(filteredWorked.filter(p=>isVM34(p.condCode)));
+  const vm02All=dedupByDfis(filteredWorked.filter(p=>isVM2(p.condCode)));
+  const vm34Comp=dedupByDfis(filteredWorked.filter(p=>isVM34(p.condCode)&&p.status==='Complete'));
+  const vm02Comp=dedupByDfis(filteredWorked.filter(p=>isVM2(p.condCode)&&p.status==='Complete'));
+  const vm34Pend=dedupByDfis(filteredWorked.filter(p=>isVM34(p.condCode)&&p.status==='Pending'));
+  const vm02Pend=dedupByDfis(filteredWorked.filter(p=>isVM2(p.condCode)&&p.status==='Pending'));
+
+  const periodeStr=df||dt?`${df||'start'} → ${dt||"today"}`:'All dates';
+  document.getElementById('rpt-title').textContent=`DFIS Report — ${periodeStr}`;
+
+  let html='';
+
+  // VM03/04 section — completed + pending list
+  const vm34WorkedList=[...vm34Comp,...vm34Pend].sort((a,b)=>(a.dfis||0)-(b.dfis||0));
+  const vm02WorkedList=[...vm02Comp,...vm02Pend].sort((a,b)=>(a.dfis||0)-(b.dfis||0));
+
+  function dfisTableWithStatus(points,color,label){
+    if(!points.length)return`<p style="color:#6b7280;font-size:12px;margin:6px 0">No DFIS ${label} processed.</p>`;
+    const rows=points.map(p=>{
+      const dfis=p.dfis?String(p.dfis).padStart(6,'0'):'—';
+      const date=p.statusDate||p.finishDate||'—';
+      const crew=p.crew||'—';
+      const zone=p.zone||'—';
+      const statusColor=p.status==='Complete'?'#22c55e':'#f97316';
+      const statusLbl=p.status==='Complete'?'✅ Complete':'⏳ Pending';
+      return`<tr><td style="color:${color};font-weight:700">${dfis}</td><td>${p.condCode||'—'}</td><td>${zone}</td><td>${crew}</td><td>${date}</td><td style="color:${statusColor};font-weight:600">${statusLbl}</td></tr>`;
+    }).join('');
+    return`<table class="rpt-table"><thead><tr><th style="color:${color}">DFIS</th><th>Code</th><th>Zone</th><th>Team</th><th>Date</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  html+=`<div style="margin-bottom:18px">
+    <h4 style="font-size:13px;font-weight:800;color:#3b82f6;margin-bottom:6px;border-left:4px solid #3b82f6;padding-left:8px">VM03 / VM04
+      <span style="font-weight:400;color:#6b7280;font-size:11px"> — ${vm34Comp.length} completed · ${vm34Pend.length} pending · ${vm34All.length} total processed</span></h4>
+    ${dfisTableWithStatus(vm34WorkedList,'#3b82f6','VM03/04')}
+  </div>`;
+
+  html+=`<div style="margin-bottom:18px">
+    <h4 style="font-size:13px;font-weight:800;color:#8b5cf6;margin-bottom:6px;border-left:4px solid #8b5cf6;padding-left:8px">VM02
+      <span style="font-weight:400;color:#6b7280;font-size:11px"> — ${vm02Comp.length} completed · ${vm02Pend.length} pending · ${vm02All.length} total processed</span></h4>
+    ${dfisTableWithStatus(vm02WorkedList,'#8b5cf6','VM02')}
+  </div>`;
+
+  // Summary total — Complete + Pending only
+  const totalComp=vm34Comp.length+vm02Comp.length;
+  const totalPend=vm34Pend.length+vm02Pend.length;
+  const totalWorked=vm34All.length+vm02All.length;
+  html+=`<div style="margin-top:10px;padding:12px;background:#f5f5f5;border-radius:8px;border:1px solid #e5e7eb">
+    <div style="font-size:12px;font-weight:800;color:#111111;margin-bottom:8px">📊 TOTAL (processed only)</div>
+    <table class="rpt-table"><thead><tr><th>Category</th><th>Total</th><th style="color:#3b82f6">VM03/04</th><th style="color:#8b5cf6">VM02</th></tr></thead><tbody>
+    <tr><td>✅ Completed</td><td>${totalComp}</td><td style="color:#3b82f6;font-weight:700">${vm34Comp.length}</td><td style="color:#8b5cf6;font-weight:700">${vm02Comp.length}</td></tr>
+    <tr><td>⏳ Pending</td><td>${totalPend}</td><td style="color:#3b82f6">${vm34Pend.length}</td><td style="color:#8b5cf6">${vm02Pend.length}</td></tr>
+    <tr class="rpt-total"><td>TOTAL PROCESSED</td><td>${totalWorked}</td><td style="color:#3b82f6">${vm34All.length}</td><td style="color:#8b5cf6">${vm02All.length}</td></tr>
+    </tbody></table>
+  </div>`;
+
+  if(!filteredWorked.length)html='<div style="color:#6b7280;font-size:13px;padding:10px 0">No processed points found for this period.</div>';
+
+  document.getElementById('rpt-content').innerHTML=html;
+  document.getElementById('rpt-panel').classList.add('open');
+}
+
+let _rptHtml='';
+function downloadPDF(){
+  const title=document.getElementById('rpt-title').textContent;
+  const content=document.getElementById('rpt-content').innerHTML;
+  const w=window.open('','_blank');
+  const pdfHtml='<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+title+'</title>'
+    +'<style>body{font-family:Arial,sans-serif;padding:30px;color:#111;max-width:900px;margin:0 auto}'
+    +'h1{font-size:20px;margin-bottom:4px;color:#111}h4{margin:14px 0 6px}'
+    +'p{font-size:12px;color:#6b7280;margin-bottom:14px}'
+    +'table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px}'
+    +'th{background:#f5f5f5;padding:7px 10px;text-align:left;font-size:10px;text-transform:uppercase;border-bottom:2px solid #e5e7eb}'
+    +'td{padding:6px 10px;border-bottom:1px solid #f0f0f0}'
+    +'.rpt-total td{font-weight:800;background:#f5f5f5;border-top:2px solid #e5e7eb}'
+    +'</style></head><body><h1>'+title+'</h1><p>Generated on '+new Date().toLocaleString('en-AU')+'</p>'+content
+    +'<sc'+'ript>window.onload=()=>{window.print();}</sc'+'ript></body></html>';
+  w.document.write(pdfHtml);
+  w.document.close();
+}
+
+// ══════════════════════════════════════════
+// FILTRE COMMENTAIRES
+// ══════════════════════════════════════════
+window._commentMap={};
+function buildCommentFilters(){
+  const cont=document.getElementById('comment-items');
+  if(!cont)return;
+  cont.innerHTML='';
+  window._commentMap={};
+  // Collecter tous les commentaires uniques
+  const seen=new Set();
+  Object.values(allPoints).forEach(p=>{
+    [p.comments,p.comments1].forEach(com=>{
+      if(!com||!com.trim())return;
+      const t=com.trim();
+      if(!seen.has(t)){seen.add(t);}
+    });
+  });
+  const sorted=[...seen].sort();
+  sorted.forEach((com,i)=>{
+    const idx=String(i);
+    window._commentMap[idx]=com;
+    const lbl=document.createElement('label');
+    lbl.className='fi';
+    lbl.title=com;
+    const short=com.length>40?com.slice(0,40)+'…':com;
+    lbl.innerHTML='<input type="checkbox" data-comment="'+idx+'" onchange="applyFilters()"/>'
+      +'<span class="fdot" style="background:#6366f1"></span>'
+      +'<span class="flbl" style="font-size:11px">'+short.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span>'
+      +'<span class="fcnt" id="com-c-'+idx+'">0</span>';
+    cont.appendChild(lbl);
+  });
+}
+
+// ══════════════════════════════════════════
+// UI HELPERS
+// ══════════════════════════════════════════
+function openSP(){document.getElementById('sp').classList.add('open');document.getElementById('sp-overlay').classList.add('open');}
+function closeSP(){document.getElementById('sp').classList.remove('open');document.getElementById('sp-overlay').classList.remove('open');}
+function toggleAcc(h){h.classList.toggle('open');h.nextElementSibling.classList.toggle('open');}
+function toggleDD(name,btn){
+  const l=document.getElementById('dd-'+name+'-list');
+  l.classList.toggle('open');
+  btn.classList.toggle('act',l.classList.contains('open'));
+}
+function ta(type,val){
+  document.querySelectorAll(`[data-${type}]`).forEach(c=>c.checked=val);
+  const m={cond:['dd-cond-lbl','All types'],crew:['dd-crew-lbl','All teams'],zone:['dd-zone-lbl','All zones'],fire:['dd-fire-lbl','All risks']};
+  if(m[type])updDD(type,...m[type]);
+  applyFilters();
+}
+function updDD(type,lblId,allLbl){
+  const all=[...document.querySelectorAll(`[data-${type}]`)];
+  const active=all.filter(c=>c.checked);
+  const lbl=document.getElementById(lblId);
+  lbl.textContent=active.length===all.length?allLbl:active.length===0?'None':`${active.length}/${all.length} selected`;
+}
+function setRange(m){
+  const t=new Date(),fmt=d=>toISO(d);
+  if(m==='today'){document.getElementById('date-from').value=fmt(t);document.getElementById('date-to').value=fmt(t);}
+  else if(m==='week'){const mo=new Date(t);mo.setDate(t.getDate()-((t.getDay()+6)%7));document.getElementById('date-from').value=fmt(mo);document.getElementById('date-to').value=fmt(t);}
+  else if(m==='month'){document.getElementById('date-from').value=fmt(new Date(t.getFullYear(),t.getMonth(),1));document.getElementById('date-to').value=fmt(t);}
+  else{document.getElementById('date-from').value='';document.getElementById('date-to').value='';}
+  applyFilters();
+}
+function updateCol(s,color){
+  statusColors[s]=color;
+  const d=document.getElementById('dot-'+s);if(d)d.style.background=color;
+  cluster.clearLayers();markers={};applyFilters();
+}
+function addCS(){
+  const name=document.getElementById('ns-name').value.trim();
+  const color=document.getElementById('ns-color').value;
+  if(!name)return;
+  if(customStatuses.find(c=>c.name===name)){toast('Status already exists');return;}
+  customStatuses.push({name,color});
+  document.getElementById('ns-name').value='';
+  rebuildCS();save();
+}
+function removeCS(name){customStatuses=customStatuses.filter(c=>c.name!==name);rebuildCS();applyFilters();}
+function rebuildCS(){
+  document.getElementById('custom-status-list').innerHTML=customStatuses.map(c=>`
+    <div class="cs-item"><span class="fdot" style="background:${c.color}"></span>
+    <span style="font-size:12px;flex:1">${c.name}</span>
+    <button class="cs-del" onclick="removeCS('${c.name}')">✕</button></div>`).join('');
+}
+function fitMap(){
+  const pts=Object.values(allPoints);
+  if(!pts.length)return;
+  const lats=pts.map(p=>p.lat),lons=pts.map(p=>p.lon);
+  map.fitBounds([[Math.min(...lats),Math.min(...lons)],[Math.max(...lats),Math.max(...lons)]],{padding:[60,60]});
+}
+function clearAll(){
+  if(!confirm('Clear all data?'))return;
+  allPoints={};markers={};cluster.clearLayers();
+  // Clear IndexedDB (actual storage used by save/load)
+  openDB().then(db=>{
+    const tx=db.transaction('data','readwrite');
+    tx.objectStore('data').delete('qf4');
+  }).catch(()=>{});
+  // Also clear any legacy localStorage
+  try{localStorage.removeItem('qf4_pts');localStorage.removeItem('qf4_cs');localStorage.removeItem('qf4_col');}catch(e){}
+  // Clear filter UI including comments
+  ['cond-items','crew-items','zone-items','fire-items','comment-items'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.innerHTML='';
+  });
+  window._commentMap={};
+  document.getElementById('sync-info').textContent='No file loaded';
+  buildStatusList();
+  applyFilters();
+}
+function showL(m){document.getElementById('loading-msg').textContent=m;document.getElementById('loading').classList.add('show');}
+function hideL(){document.getElementById('loading').classList.remove('show');}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),3000);}
+
+// ══════════════════════════════════════════
+// AI CHAT
+// ══════════════════════════════════════════
+
+// ══════════════════════════════════════════
+// RECHERCHE SPAN REF
+// ══════════════════════════════════════════
+function onSearch(val){
+  const box=document.getElementById('search-results');
+  if(!val||val.length<1){box.style.display='none';return;}
+  const q=val.trim().toLowerCase();
+  const pts=Object.values(allPoints);
+  // Search on dfis, fid, locationStreet, zone
+  const matches=pts.filter(p=>{
+    const dfis=p.dfis?String(p.dfis):'';
+    const dpad=dfis.padStart(6,'0');
+    const fid=String(p.fid||'');
+    const addr=(p.locationStreet||'').toLowerCase();
+    const zone=(p.zone||'').toLowerCase();
+    return dfis.includes(q)||dpad.includes(q)||fid.includes(q)||addr.includes(q)||zone.includes(q);
+  }).slice(0,10);
+  if(!matches.length){
+    box.innerHTML='<div style="padding:9px 12px;font-size:12px;color:#888">No results for "'+val+'"</div>';
+    box.style.display='block';
+    return;
+  }
+  box.innerHTML=matches.map(p=>{
+    const cc=condColor(p.condCode);
+    const dfisStr=p.dfis?String(p.dfis).padStart(6,'0'):('fid:'+p.fid);
+    return'<div data-fid="'+p.fid+'" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:8px;background:#fff">'
+      +'<div style="width:9px;height:9px;border-radius:50%;background:'+cc+';flex-shrink:0"></div>'
+      +'<div><div style="font-size:13px;font-weight:700;color:#111">'+dfisStr+'</div>'
+      +'<div style="font-size:10px;color:#888">'+(p.condCode||'—')+' · '+(p.zone||'—')+' · '+(p.status||'Untouched')+'</div>'
+      +'</div></div>';
+  }).join('');
+  box.style.display='block';
+  box.querySelectorAll('[data-fid]').forEach(function(el){
+    el.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      goToPoint(this.getAttribute('data-fid'));
+    });
+    el.addEventListener('mouseenter',function(){this.style.background='#f5f6f8';});
+    el.addEventListener('mouseleave',function(){this.style.background='#fff';});
+  });
+}
+function closeSearch(){
+  document.getElementById('search-results').style.display='none';
+}
+function goToPoint(fid){
+  // Find point regardless of fid type
+  const p=allPoints[fid]||allPoints[String(fid)]||allPoints[Number(fid)]
+    ||Object.values(allPoints).find(x=>String(x.fid)===String(fid));
+  if(!p){toast('Point introuvable');return;}
+  closeSearch();
+  document.getElementById('search-input').value=p.dfis?String(p.dfis).padStart(6,'0'):'';
+  map.setView([p.lat,p.lon],17,{animate:true});
+  // Find marker in all key forms
+  const mk=markers[fid]||markers[String(fid)]||markers[Number(fid)];
+  if(mk){
+    setTimeout(()=>{try{mk.openPopup();}catch(e){}},600);
+  } else {
+    // Point filtré : afficher temporairement
+    const tmp=L.marker([p.lat,p.lon],{icon:mkIcon(getColor(p),p)});
+    tmp.bindPopup(buildPopup(p),{maxWidth:310}).addTo(map);
+    setTimeout(()=>tmp.openPopup(),400);
+    setTimeout(()=>map.removeLayer(tmp),8000);
+  }
+}
+
+// ══════════════════════════════════════════
+// ITINÉRAIRE OPTIMISÉ (nearest neighbor)
+// ══════════════════════════════════════════
+
+// ══════════════════════════════════════════
+// AI KEY
+// ══════════════════════════════════════════
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+// Charger les données sauvegardées (IndexedDB) puis initialiser
+load().then(function(restored){
+  rebuildCS();
+  buildStatusList();
+  if(restored && Object.keys(allPoints).length > 0){
+    // Data restored from last session
+    renderAll();
+    fitMap();
+  } else {
+    // No saved data — empty app, waiting for import
+    applyFilters();
+  }
+});
+
+</script>
+</body>
+</html>
